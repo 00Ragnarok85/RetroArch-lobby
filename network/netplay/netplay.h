@@ -246,6 +246,14 @@ bool netplay_reinit_serialization(void);
 bool netplay_is_spectating(void);
 void netplay_force_send_savestate(void);
 
+/**
+ * netplay_get_lobby_url:
+ *
+ * Populates @buf with the base netplay lobby server URL (or with @endpoint
+ * appended). Defaults to FILE_PATH_LOBBY_LIBRETRO_URL if not configured.
+ **/
+void netplay_get_lobby_url(char *buf, size_t size, const char *endpoint);
+
 #ifdef HAVE_NETPLAYDISCOVERY
 /** Initialize Netplay discovery */
 bool init_netplay_discovery(void);

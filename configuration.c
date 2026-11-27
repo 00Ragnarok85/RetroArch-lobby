@@ -2285,6 +2285,7 @@ static struct config_path_setting *populate_settings_path(
 #ifdef HAVE_NETWORKING
    SETTING_PATH("netplay_ip_address",                     settings->paths.netplay_server, false, NULL, true);
    SETTING_PATH("netplay_custom_mitm_server",             settings->paths.netplay_custom_mitm_server, false, NULL, true);
+   SETTING_PATH("netplay_custom_lobby_server",            settings->paths.netplay_custom_lobby_server, false, NULL, true);
    SETTING_PATH("netplay_nickname",                       settings->paths.username, false, NULL, true);
    SETTING_PATH_SENSITIVE("netplay_password",             settings->paths.netplay_password, false, NULL, true);
    SETTING_PATH_SENSITIVE("netplay_spectate_password",    settings->paths.netplay_spectate_password, false, NULL, true);

@@ -9805,6 +9805,36 @@ static void netplay_announce_cb(retro_task_t *task, void *task_data,
 #endif
 }
 
+void netplay_get_lobby_url(char *buf, size_t size, const char *endpoint)
+{
+   settings_t *settings = config_get_ptr();
+   const char *base_url = FILE_PATH_LOBBY_LIBRETRO_URL;
+   size_t len;
+
+   if (settings && !string_is_empty(settings->paths.netplay_custom_lobby_server))
+      base_url = settings->paths.netplay_custom_lobby_server;
+
+   if (!buf || size == 0)
+      return;
+
+   len = strlcpy(buf, base_url, size);
+
+   if (!string_is_empty(endpoint))
+   {
+      if (len > 0 && len < size && buf[len - 1] != '/' && endpoint[0] != '/')
+      {
+         buf[len]     = '/';
+         buf[len + 1] = '\0';
+         len++;
+      }
+      if (len > 0 && buf[len - 1] == '/' && endpoint[0] == '/')
+         endpoint++;
+
+      if (len < size)
+         strlcpy(buf + len, endpoint, size - len);
+   }
+}
+
 static void netplay_announce(netplay_t *netplay)
 {
    char buf[4096];
@@ -9959,13 +9989,18 @@ static void netplay_announce(netplay_t *netplay)
       players,
       spectators);
 
-   if (task_push_http_post_transfer(FILE_PATH_LOBBY_LIBRETRO_URL "add", buf,
-         true, NULL, netplay_announce_cb, NULL))
-      /* Let the callback set the time for the next announce. */
-      netplay->next_announce = -1;
-   else
-      netplay->next_announce =
-         cpu_features_get_time_usec() + NETPLAY_ANNOUNCE_TIME;
+   {
+      char lobby_url[PATH_MAX_LENGTH];
+      netplay_get_lobby_url(lobby_url, sizeof(lobby_url), "add");
+
+      if (task_push_http_post_transfer(lobby_url, buf,
+            true, NULL, netplay_announce_cb, NULL))
+         /* Let the callback set the time for the next announce. */
+         netplay->next_announce = -1;
+      else
+         netplay->next_announce =
+            cpu_features_get_time_usec() + NETPLAY_ANNOUNCE_TIME;
+   }
 
    free(username);
    free(corename);
@@ -10124,10 +10159,10 @@ static bool netplay_mitm_query_begin(const char *handle)
    }
 
    {
-      char query[256];
-      size_t _len = strlcpy(query, FILE_PATH_LOBBY_LIBRETRO_URL "tunnel?name=",
-            sizeof(query));
-      strlcpy(query + _len, handle, sizeof(query) - _len);
+      char query[PATH_MAX_LENGTH];
+      char endpoint[128];
+      snprintf(endpoint, sizeof(endpoint), "tunnel?name=%s", handle);
+      netplay_get_lobby_url(query, sizeof(query), endpoint);
       netplay_mitm_query_pending = true;
       ++netplay_mitm_query_generation;
 

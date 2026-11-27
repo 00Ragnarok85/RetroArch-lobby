@@ -7740,7 +7740,9 @@ done:
 static int action_ok_push_netplay_refresh_rooms(const char *path,
       const char *label, unsigned type, size_t idx, size_t entry_idx)
 {
-   task_push_http_transfer(FILE_PATH_LOBBY_LIBRETRO_URL "list", true, NULL,
+   char lobby_url[PATH_MAX_LENGTH];
+   netplay_get_lobby_url(lobby_url, sizeof(lobby_url), "list");
+   task_push_http_transfer(lobby_url, true, NULL,
       netplay_refresh_rooms_cb, NULL);
 
    return 0;

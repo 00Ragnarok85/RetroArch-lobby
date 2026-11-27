@@ -1862,10 +1862,7 @@ static void handle_discord_join(const char *secret)
             sizeof(discord_st->peer_party_id),
             "%d", room_id);
 
-      _len = strlcpy(url, FILE_PATH_LOBBY_LIBRETRO_URL, sizeof(url));
-      strlcpy(url + _len,
-            discord_st->peer_party_id,
-            sizeof(url) - _len);
+      netplay_get_lobby_url(url, sizeof(url), discord_st->peer_party_id);
 
       task_push_http_transfer(url, true, NULL, handle_discord_join_cb, NULL);
    }
