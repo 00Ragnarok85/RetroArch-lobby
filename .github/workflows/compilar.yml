@@ -1,0 +1,126 @@
+name: Compilar RetroArch-Lobby
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Plataforma a compilar'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - 'all'
+          - 'windows'
+          - 'android'
+          - 'macos'
+          - 'switch'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows (x64)
+    if: inputs.platform == 'all' || inputs.platform == 'windows'
+    runs-on: windows-latest
+    steps:
+      - name: Descargar codigo fuente
+        uses: actions/checkout@v4
+
+      - name: Configurar MSYS2 y dependencias
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            git
+            make
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-pkg-config
+            mingw-w64-x86_64-SDL2
+
+      - name: Compilar RetroArch Windows
+        shell: msys2 {0}
+        run: |
+          ./configure --disable-dependency-tracking
+          make -j$NUMBER_OF_PROCESSORS
+          mkdir -p dist
+          cp retroarch.exe dist/
+          ldd retroarch.exe | grep "$MINGW_PREFIX" | awk '{print $3}' | xargs -I {} cp {} dist/ || true
+
+      - name: Subir ejecutable Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: RetroArch-Windows-x64
+          path: dist/
+
+  android:
+    name: Android (APK)
+    if: inputs.platform == 'all' || inputs.platform == 'android'
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Descargar codigo fuente
+        uses: actions/checkout@v4
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Compilar APK
+        run: |
+          cd pkg/android/phoenix
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Subir APKs Android
+        uses: actions/upload-artifact@v4
+        with:
+          name: RetroArch-Android-APKs
+          path: pkg/android/phoenix/build/outputs/apk/*/debug/*.apk
+
+  macos:
+    name: macOS
+    if: inputs.platform == 'all' || inputs.platform == 'macos'
+    runs-on: macos-latest
+    steps:
+      - name: Descargar codigo fuente
+        uses: actions/checkout@v4
+
+      - name: Compilar con Xcode
+        run: |
+          xcodebuild -workspace pkg/apple/RetroArch.xcworkspace \
+                     -scheme RetroArch \
+                     -configuration Release \
+                     -xcconfig pkg/apple/GitHubCI.xcconfig \
+                     -derivedDataPath build \
+                     CODE_SIGN_IDENTITY="" \
+                     CODE_SIGNING_REQUIRED=NO \
+                     CODE_SIGNING_ALLOWED=NO
+
+      - name: Subir app macOS
+        uses: actions/upload-artifact@v4
+        with:
+          name: RetroArch-macOS
+          path: build/Build/Products/Release/RetroArch.app
+
+  switch:
+    name: Nintendo Switch
+    if: inputs.platform == 'all' || inputs.platform == 'switch'
+    runs-on: ubuntu-latest
+    container:
+      image: reallibretroretroarch/libretro-build-libnx-devkitpro:v4-10-0
+      options: --user root
+    steps:
+      - name: Descargar codigo fuente
+        uses: actions/checkout@v4
+
+      - name: Compilar NRO para Switch
+        run: |
+          make -f Makefile.libnx -j$(getconf _NPROCESSORS_ONLN) HAVE_STATIC_DUMMY=1
+
+      - name: Subir ejecutable Switch
+        uses: actions/upload-artifact@v4
+        with:
+          name: RetroArch-Switch-NRO
+          path: retroarch_switch.nro
